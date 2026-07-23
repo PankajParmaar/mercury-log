@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0D1517">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mercury Log</title>
+<link rel="manifest" href='data:application/manifest+json,{"name":"Mercury Log","short_name":"MercuryLog","start_url":".","display":"standalone","background_color":"%230D1517","theme_color":"%230D1517"}'>
+<style>
+  :root{
+    --bg:#0D1517; --surface:#141F1E; --surface2:#1A2928;
+    --line:#233734; --accent:#2DD4A7; --accent-dim:#1A7A61;
+    --amber:#E8A15C; --text:#EDF5F2; --muted:#8FA6A0;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:20px 16px 40px;max-width:520px;margin:0 auto;font-size:16px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .brand{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  .count{font-size:11px;color:var(--muted);letter-spacing:.05em}
+  .datebar{display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0 10px}
+  .datebar button{background:var(--surface);border:1px solid var(--line);color:var(--text);
+    width:42px;height:42px;border-radius:12px;font-size:18px;cursor:pointer}
+  .datebar button:disabled{opacity:.25}
+  .dateshow{font-variant-numeric:tabular-nums;font-weight:700;font-size:17px;min-width:150px;text-align:center}
+  .dots{display:flex;gap:6px;justify-content:center;margin:4px 0 8px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--surface2);border:1px solid var(--line)}
+  .dot.on{background:var(--accent);border-color:var(--accent)}
+  .dot.today{outline:2px solid var(--accent-dim);outline-offset:2px}
+  .lockbanner{display:none;text-align:center;font-size:12px;color:var(--amber);
+    letter-spacing:.06em;margin-bottom:12px}
+  .lockbanner.show{display:block}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  body.locked .card{opacity:.75}
+  .q{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted);
+     text-transform:uppercase;margin-bottom:12px}
+  .row{display:flex;gap:8px}
+  .opt{flex:1;background:var(--surface2);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:13px 6px;font-size:14px;font-weight:600;cursor:pointer;
+    text-align:center;transition:all .12s}
+  .opt.sel{background:var(--accent);border-color:var(--accent);color:#06231B}
+  body.locked .opt{pointer-events:none}
+  .scale{display:flex;gap:8px}
+  .scale .opt{padding:13px 0;font-size:15px;font-variant-numeric:tabular-nums}
+  .hint{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:7px;padding:0 2px}
+  .sub{margin-top:10px;display:none}
+  .sub.show{display:flex}
+  input[type=text]{width:100%;background:var(--surface2);border:1px solid var(--line);
+    border-radius:12px;padding:13px;color:var(--text);font-size:15px}
+  input[type=text]::placeholder{color:#5C736D}
+  input[type=text]:disabled{opacity:.6}
+  .save{width:100%;background:var(--accent);color:#06231B;border:none;border-radius:14px;
+    padding:17px;font-size:16px;font-weight:800;letter-spacing:.03em;cursor:pointer;margin-top:6px}
+  .save:disabled{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+  .status{text-align:center;font-size:12px;color:var(--muted);margin-top:10px;min-height:16px}
+  .exportbtn{width:100%;background:none;border:1px dashed var(--line);color:var(--muted);
+    border-radius:14px;padding:13px;font-size:13px;cursor:pointer;margin-top:12px;letter-spacing:.05em}
+  .exportbox{display:none;margin-top:12px}
+  .exportbox.show{display:block}
+  textarea{width:100%;height:150px;background:var(--surface2);border:1px solid var(--line);
+    border-radius:12px;color:var(--muted);font-size:11px;padding:10px;font-family:monospace}
+  .copybtn,.sharebtn{width:100%;background:var(--surface2);border:1px solid var(--accent-dim);color:var(--accent);
+    border-radius:12px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Mercury Log</div>
+  <div class="count" id="count">…</div>
+</header>
+
+<div class="datebar">
+  <button id="prev">‹</button>
+  <div class="dateshow" id="dateshow"></div>
+  <button id="next">›</button>
+</div>
+<div class="dots" id="dots"></div>
+<div class="lockbanner" id="lockbanner">🔒 Saved — this entry is permanent</div>
+
+<div class="card">
+  <div class="q">Last night's sleep</div>
+  <div class="row" data-field="sleep">
+    <button class="opt" data-v="lt4">&lt;4h</button>
+    <button class="opt" data-v="4-5">4–5</button>
+    <button class="opt" data-v="5-6">5–6</button>
+    <button class="opt" data-v="6-7">6–7</button>
+    <button class="opt" data-v="7plus">7h+</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="q">Work today</div>
+  <div class="row" data-field="work">
+    <button class="opt" data-v="blocked">Blocked</button>
+    <button class="opt" data-v="flowing">Heavy but flowing</button>
+    <button class="opt" data-v="light">Light</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="q">Mind clarity</div>
+  <div class="scale" data-field="mind">
+    <button class="opt" data-v="1">1</button><button class="opt" data-v="2">2</button>
+    <button class="opt" data-v="3">3</button><button class="opt" data-v="4">4</button>
+    <button class="opt" data-v="5">5</button>
+  </div>
+  <div class="hint"><span>foggy / looping</span><span>crystal clear</span></div>
+</div>
+
+<div class="card">
+  <div class="q">Energy</div>
+  <div class="scale" data-field="energy">
+    <button class="opt" data-v="1">1</button><button class="opt" data-v="2">2</button>
+    <button class="opt" data-v="3">3</button><button class="opt" data-v="4">4</button>
+    <button class="opt" data-v="5">5</button>
+  </div>
+  <div class="hint"><span>drained</span><span>full</span></div>
+</div>
+
+<div class="card">
+  <div class="q">Home friction</div>
+  <div class="row" data-field="friction">
+    <button class="opt" data-v="no">No</button>
+    <button class="opt" data-v="yes">Yes</button>
+  </div>
+  <div class="row sub" id="fricsub" data-field="frictime">
+    <button class="opt" data-v="morning">Morn</button>
+    <button class="opt" data-v="afternoon">Aft</button>
+    <button class="opt" data-v="evening">Eve</button>
+    <button class="opt" data-v="night">Night</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="q">Pull toward solitude</div>
+  <div class="scale" data-field="solitude">
+    <button class="opt" data-v="1">1</button><button class="opt" data-v="2">2</button>
+    <button class="opt" data-v="3">3</button><button class="opt" data-v="4">4</button>
+    <button class="opt" data-v="5">5</button>
+  </div>
+  <div class="hint"><span>none</span><span>strong</span></div>
+</div>
+
+<div class="card">
+  <div class="q">Personal projects</div>
+  <div class="row" data-field="projects">
+    <button class="opt" data-v="untouched">Untouched</button>
+    <button class="opt" data-v="touched">Touched</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="q">One line, only if something stood out</div>
+  <input type="text" id="note" placeholder="optional" maxlength="140">
+</div>
+
+<button class="save" id="save">Save & lock</button>
+<div class="status" id="status"></div>
+
+<button class="exportbtn" id="exportbtn">EXPORT ALL DATA (CSV)</button>
+<div class="exportbox" id="exportbox">
+  <textarea id="csv" readonly></textarea>
+  <button class="sharebtn" id="sharebtn">Share…</button>
+  <button class="copybtn" id="copybtn">Copy to clipboard</button>
+</div>
+
+<script>
+const REQUIRED = ["sleep","work","mind","energy","friction","solitude","projects"];
+const PREFIX = "daylog:";
+let cur = new Date();
+let entry = {};
+
+const fmtKey = d => PREFIX + d.toISOString().slice(0,10);
+const fmtShow = d => d.toLocaleDateString("en-IN",{weekday:"short",day:"2-digit",month:"short"});
+const isToday = d => d.toDateString() === new Date().toDateString();
+
+function allKeys(){
+  const out=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k = localStorage.key(i);
+      if(k && k.startsWith(PREFIX)) out.push(k);
+    }
+  }catch(e){}
+  return out;
+}
+
+function paint(){
+  const locked = !!entry._saved;
+  document.body.classList.toggle("locked", locked);
+  document.getElementById("lockbanner").classList.toggle("show", locked);
+  document.querySelectorAll("[data-field]").forEach(g=>{
+    const f = g.dataset.field;
+    g.querySelectorAll(".opt").forEach(b=> b.classList.toggle("sel", entry[f]===b.dataset.v));
+  });
+  document.getElementById("fricsub").classList.toggle("show", entry.friction==="yes");
+  const note = document.getElementById("note");
+  note.value = entry.note || ""; note.disabled = locked;
+  const s = document.getElementById("save");
+  s.disabled = locked;
+  s.textContent = locked ? "Locked" : (isToday(cur) ? "Save & lock" : "Save & lock · " + fmtShow(cur));
+}
+
+function loadDate(){
+  document.getElementById("dateshow").textContent = fmtShow(cur);
+  document.getElementById("next").disabled = isToday(cur);
+  entry = {};
+  try{
+    const v = localStorage.getItem(fmtKey(cur));
+    if(v){ entry = JSON.parse(v); entry._saved = true; }
+  }catch(e){}
+  paint();
+}
+
+function refreshMeta(){
+  const keys = allKeys();
+  document.getElementById("count").textContent = keys.length + " days logged";
+  const dots = document.getElementById("dots"); dots.innerHTML = "";
+  for(let i=13;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const el = document.createElement("div");
+    el.className = "dot" + (keys.includes(fmtKey(d)) ? " on":"") + (i===0 ? " today":"");
+    dots.appendChild(el);
+  }
+  return keys;
+}
+
+document.querySelectorAll("[data-field]").forEach(g=>{
+  g.addEventListener("click", e=>{
+    if(entry._saved) return;
+    const b = e.target.closest(".opt"); if(!b) return;
+    const f = g.dataset.field;
+    entry[f] = b.dataset.v;
+    if(f==="friction" && b.dataset.v==="no") delete entry.frictime;
+    paint();
+  });
+});
+
+document.getElementById("note").addEventListener("input", e=>{
+  if(!entry._saved) entry.note = e.target.value;
+});
+
+document.getElementById("save").addEventListener("click", ()=>{
+  if(entry._saved) return;
+  const st = document.getElementById("status");
+  const missing = REQUIRED.filter(f=>!entry[f]);
+  if(missing.length){ st.textContent = "Missing: " + missing.join(", "); return; }
+  if(entry.friction==="yes" && !entry.frictime){ st.textContent = "Tap when the friction happened"; return; }
+  try{
+    const clean = {...entry}; delete clean._saved;
+    clean.saved_at = new Date().toISOString();
+    localStorage.setItem(fmtKey(cur), JSON.stringify(clean));
+    entry._saved = true; st.textContent = ""; paint(); refreshMeta();
+  }catch(e){ st.textContent = "Save failed — storage unavailable"; }
+});
+
+document.getElementById("prev").addEventListener("click", ()=>{ cur.setDate(cur.getDate()-1); loadDate(); });
+document.getElementById("next").addEventListener("click", ()=>{ cur.setDate(cur.getDate()+1); loadDate(); });
+
+function buildCSV(){
+  const keys = refreshMeta();
+  let csv = "date,sleep,work,mind,energy,friction,friction_time,solitude,projects,note,saved_at\n";
+  for(const k of [...keys].sort()){
+    try{
+      const e = JSON.parse(localStorage.getItem(k));
+      const note = (e.note||"").replace(/"/g,"'").replace(/[\n,]/g," ");
+      csv += [k.slice(PREFIX.length), e.sleep||"", e.work||"", e.mind||"", e.energy||"", e.friction||"",
+              e.frictime||"", e.solitude||"", e.projects||"", '"'+note+'"', e.saved_at||""].join(",") + "\n";
+    }catch(err){}
+  }
+  return csv;
+}
+
+document.getElementById("exportbtn").addEventListener("click", ()=>{
+  document.getElementById("csv").value = buildCSV();
+  document.getElementById("exportbox").classList.add("show");
+});
+
+document.getElementById("sharebtn").addEventListener("click", async ()=>{
+  const csv = document.getElementById("csv").value || buildCSV();
+  if(navigator.share){
+    try{ await navigator.share({title:"Mercury Log export", text:csv}); }catch(e){}
+  }else{
+    document.getElementById("status").textContent = "Share not supported — use Copy";
+  }
+});
+
+document.getElementById("copybtn").addEventListener("click", ()=>{
+  const ta = document.getElementById("csv");
+  ta.select(); ta.setSelectionRange(0,99999);
+  try{ navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand("copy"); }
+  document.getElementById("copybtn").textContent = "Copied ✓";
+  setTimeout(()=>document.getElementById("copybtn").textContent="Copy to clipboard", 1600);
+});
+
+refreshMeta(); loadDate();
+</script>
+</body>
+</html>
